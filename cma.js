@@ -373,16 +373,25 @@ function renderSummary(){
 
   var h='<div class="rec-panel">';
   if(rec.price){
-    var basisNote=rec.basis==="ppsf"?'<span class="rec-dim"> · by $/SqFt ('+fmtD(rec.ppsf)+'/sqft × '+rec.subjSqFt.toLocaleString()+' sqft)</span>':'';
-    h+='<div class="rec-headline"><div class="rec-label">Recommended Price</div><div class="rec-value">'+fmt(rec.price)+basisNote+'</div>';
-    h+='<div class="rec-range">Supported range <b>'+fmt(rec.low)+'</b> – <b>'+fmt(rec.high)+'</b> &middot; '+rec.n+' value comp'+(rec.n===1?"":"s")+'</div>';
-    // Cross-checks: whichever basis isn't the headline, plus the median comp value.
+    var adj=applyPriceAdj(rec);
+    var basisNote=rec.basis==="ppsf"?' &middot; by $/SqFt ('+fmtD(rec.ppsf)+'/sqft × '+rec.subjSqFt.toLocaleString()+' sqft)':'';
+    h+='<div class="rec-headline"><div class="rec-label">Recommended Price</div>';
+    h+='<div class="rec-value"><span id="rec-final">'+fmt(adj.price)+'</span>'+(basisNote?'<span class="rec-dim" id="rec-basis">'+basisNote+'</span>':'')+'</div>';
+    h+='<div class="rec-range">Supported range <b id="rec-low">'+fmt(adj.low)+'</b> – <b id="rec-high">'+fmt(adj.high)+'</b> &middot; '+rec.n+' value comp'+(rec.n===1?"":"s")+'</div>';
+    h+='<div class="rec-adj-line" id="rec-adj-line"'+(adj.pct?'':' hidden')+'>'+(adj.pct?('Base computed <b>'+fmt(adj.base)+'</b> &middot; adjustment '+(adj.pct>0?"+":"")+adj.pct+'%'):'')+'</div>';
+    // Cross-checks (base numbers, before adjustment): whichever basis isn't the headline, plus the median comp value.
     var xc=[];
     if(rec.basis==="ppsf"&&rec.meanPrice!=null)xc.push('Weighted mean: <b>'+fmt(rec.meanPrice)+'</b>');
     if(rec.basis==="mean"&&rec.ppsfPrice)xc.push('By $/SqFt: <b>'+fmt(rec.ppsfPrice)+'</b>');
     if(rec.median!=null)xc.push('Median comp: <b>'+fmt(rec.median)+'</b>');
     if(rec.landPrice)xc.push('By $/Lot: <b>'+fmt(rec.landPrice)+'</b> <span class="rec-dim">('+fmtD(rec.landPpsf)+'/lot-sqft × '+rec.subjLot.toLocaleString()+' lot, '+rec.landN+' lot-comparable)</span>');
     if(xc.length)h+='<div class="rec-xcheck">'+xc.join(' &nbsp;·&nbsp; ')+'</div>';
+    // Alan's manual % overlay.
+    h+='<div class="rec-adjust-ctl"><span class="rac-label">Adjust price</span>'+
+       '<button type="button" class="rac-btn" onclick="bumpPriceAdjust(-1)" title="−1%">−</button>'+
+       '<span class="rac-field"><input type="number" id="price-adj" class="rac-input" step="0.5" value="'+(adj.pct||"")+'" placeholder="0" oninput="setPriceAdjust(this.value)"><span class="rac-pct">%</span></span>'+
+       '<button type="button" class="rac-btn" onclick="bumpPriceAdjust(1)" title="+1%">+</button>'+
+       '<button type="button" class="rac-reset" onclick="resetPriceAdjust()">Reset</button></div>';
     h+='</div>';
   }else{
     h+='<div class="rec-headline rec-empty"><div class="rec-label">Recommended Price</div><div class="rec-value">—</div><div class="rec-range">Select at least one Sold or Pending comp with a price.</div></div>';
@@ -721,6 +730,47 @@ function median(arr){
   return s.length%2?s[m]:Math.round((s[m-1]+s[m])/2);
 }
 
+/* ── Manual price adjustment (Alan's overlay) ────────────────────────────
+ * A single percentage Alan can dial in to nudge the computed price up or down
+ * for factors the comps don't capture (hot/cold micro-market, upgrades, view,
+ * pride-of-ownership correction). Stored per-CMA on DATA. */
+function priceAdjPct(){return (DATA&&typeof DATA.priceAdjPct==="number")?DATA.priceAdjPct:0;}
+function applyPriceAdj(rec){
+  var pct=priceAdjPct();
+  if(!rec||rec.price==null)return{price:null,low:null,high:null,pct:pct,base:null};
+  var f=1+pct/100;
+  return{
+    price:Math.round(rec.price*f),
+    low:rec.low!=null?Math.round(rec.low*f):null,
+    high:rec.high!=null?Math.round(rec.high*f):null,
+    pct:pct, base:rec.price
+  };
+}
+function setPriceAdjust(v){if(DATA){var n=parseFloat(v);DATA.priceAdjPct=isNaN(n)?0:n;}refreshAdjustedPrice();}
+function bumpPriceAdjust(d){
+  if(!DATA)return;
+  DATA.priceAdjPct=Math.round((priceAdjPct()+d)*10)/10;
+  var el=document.getElementById("price-adj");if(el)el.value=DATA.priceAdjPct;
+  refreshAdjustedPrice();
+}
+function resetPriceAdjust(){
+  if(DATA)DATA.priceAdjPct=0;
+  var el=document.getElementById("price-adj");if(el)el.value="";
+  refreshAdjustedPrice();
+}
+/* Update only the price spans in place — keeps focus in the % input while typing. */
+function refreshAdjustedPrice(){
+  var adj=applyPriceAdj(recommendedPrice());
+  var f=document.getElementById("rec-final");if(f)f.textContent=adj.price!=null?fmt(adj.price):"—";
+  var lo=document.getElementById("rec-low");if(lo&&adj.low!=null)lo.textContent=fmt(adj.low);
+  var hi=document.getElementById("rec-high");if(hi&&adj.high!=null)hi.textContent=fmt(adj.high);
+  var al=document.getElementById("rec-adj-line");
+  if(al){
+    if(adj.pct&&adj.base!=null){al.innerHTML='Base computed <b>'+fmt(adj.base)+'</b> &middot; adjustment '+(adj.pct>0?"+":"")+adj.pct+'%';al.hidden=false;}
+    else al.hidden=true;
+  }
+}
+
 /* ── Report generation ──────────────────────────────────────────────── */
 function doGenerate(){
   var inc=CS.filter(function(c){return c.included});if(!inc.length){alert("Select at least one comp.");return}
@@ -741,12 +791,14 @@ function doGenerate(){
       h+='<div class="pb-block"><div class="lbl">Suggested List Price</div><div class="val">'+esc(sp)+'</div></div>';
     }
     if(rec.price){
-      var sub='Supported range '+fmt(rec.low)+' – '+fmt(rec.high)+' &middot; '+rec.n+' value comp'+(rec.n===1?"":"s");
+      var adjR=applyPriceAdj(rec);
+      var sub='Supported range '+fmt(adjR.low)+' – '+fmt(adjR.high)+' &middot; '+rec.n+' value comp'+(rec.n===1?"":"s");
+      if(adjR.pct)sub+=' &middot; Base '+fmt(adjR.base)+' '+(adjR.pct>0?"+":"")+adjR.pct+'%';
       if(rec.basis==="ppsf")sub+=' &middot; Basis: $/SqFt ('+fmtD(rec.ppsf)+'/sqft × '+rec.subjSqFt.toLocaleString()+')';
       if(rec.meanPrice!=null&&rec.basis==="ppsf")sub+=' &middot; Weighted mean '+fmt(rec.meanPrice);
       if(rec.median!=null)sub+=' &middot; Median '+fmt(rec.median);
       if(rec.landPrice)sub+=' &middot; By $/Lot '+fmt(rec.landPrice)+' ('+fmtD(rec.landPpsf)+'/lot-sqft, '+rec.landN+' comps)';
-      h+='<div class="pb-block'+(sp?' pb-secondary':'')+'"><div class="lbl">Recommended (Computed)</div><div class="val">'+fmt(rec.price)+'</div><div class="sub">'+sub+'</div></div>';
+      h+='<div class="pb-block'+(sp?' pb-secondary':'')+'"><div class="lbl">Recommended (Computed)</div><div class="val">'+fmt(adjR.price)+'</div><div class="sub">'+sub+'</div></div>';
     }
     if(sn){h+='<div class="notes"><div class="lbl">Rationale</div><p>'+esc(sn)+'</p></div>'}
     h+='</div>';
@@ -900,6 +952,31 @@ function subjectZone(){
   return el?el.value:"—";
 }
 
+/* Leaflet.draw 1.0.4 predates Leaflet 1.8's GeometryUtil/touch changes and
+ * throws mid-draw (the area tooltip's readableArea + the polyline touch
+ * handler), which aborts the shape before L.Draw.Event.CREATED fires — the
+ * real cause of "drawing a box doesn't select". Shim both, once. */
+var LEAFLET_DRAW_PATCHED=false;
+function patchLeafletDraw(){
+  if(LEAFLET_DRAW_PATCHED||typeof L==="undefined"||!L.Draw)return;
+  LEAFLET_DRAW_PATCHED=true;
+  try{
+    if(L.Draw.Polyline&&L.Draw.Polyline.prototype)L.Draw.Polyline.prototype._onTouch=L.Util.falseFn;
+    if(L.GeometryUtil){
+      L.GeometryUtil.readableArea=function(area,isMetric,precision){
+        var p=L.Util.extend({km:2,ha:2,m:2,mi:2,ac:2,yd:2,ft:2,nm:2},precision||{}),out;
+        if(isMetric){
+          out=area>=1000000?(area*1e-6).toFixed(p.km)+" km²":area>=10000?(area*1e-4).toFixed(p.ha)+" ha":area.toFixed(p.m)+" m²";
+        }else{
+          area/=0.836127;
+          out=area>=3097600?(area/3097600).toFixed(p.mi)+" mi²":area>=4840?(area/4840).toFixed(p.ac)+" acres":Math.ceil(area).toFixed(p.yd)+" yd²";
+        }
+        return out;
+      };
+    }
+  }catch(e){}
+}
+
 function initMap(){
   if(typeof L==="undefined")return;             // Leaflet not loaded (tests.html, etc.)
   var el=document.getElementById("map");
@@ -915,13 +992,16 @@ function initMap(){
   // Area shapes (polygon, rectangle, circle) also SELECT the comps inside them;
   // polyline stays a pure visual divider.
   DRAW_LAYER=new L.FeatureGroup();MAP.addLayer(DRAW_LAYER);
+  patchLeafletDraw();
   if(L.Control&&L.Control.Draw){
     var ctl=new L.Control.Draw({
       edit:{featureGroup:DRAW_LAYER},
+      // showArea:false — Leaflet.draw 1.0.4's area tooltip crashes under
+      // Leaflet 1.9, aborting the box/polygon before CREATED fires.
       draw:{circlemarker:false,marker:false,
             polyline:{shapeOptions:{color:"#cd1f3f",weight:4,opacity:.85}},
-            polygon:{shapeOptions:{color:"#0c6b3b",weight:2,fillOpacity:.10}},
-            rectangle:{shapeOptions:{color:"#0c6b3b",weight:2,fillOpacity:.10}},
+            polygon:{showArea:false,shapeOptions:{color:"#0c6b3b",weight:2,fillOpacity:.10}},
+            rectangle:{showArea:false,shapeOptions:{color:"#0c6b3b",weight:2,fillOpacity:.10}},
             circle:{shapeOptions:{color:"#0c6b3b",weight:2,fillOpacity:.10}}}
     });
     MAP.addControl(ctl);
