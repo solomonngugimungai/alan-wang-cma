@@ -22,9 +22,28 @@
   .btn-outline{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.3);padding:5px 14px;border-radius:4px;font-size:11.5px;font-weight:600;cursor:pointer;font-family:var(--font)}
 
   /* S1 */
-  #s1{max-width:700px;margin:0 auto;padding:40px 24px}
+  #s1{padding:0 0 48px}
+  /* Hero band */
+  .hero{background:linear-gradient(150deg,#000 0%,#1a1a1a 55%,#2a1216 100%);color:#fff;padding:52px 24px 72px;position:relative;overflow:hidden}
+  .hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:linear-gradient(90deg,var(--gold),var(--gold-light))}
+  .hero-inner{max-width:720px;margin:0 auto}
+  .hero-eyebrow{font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--gold-light)}
+  .hero-eyebrow #version-tag{color:rgba(255,255,255,.4);font-weight:500;margin-left:6px;letter-spacing:.02em}
+  .hero-title{font-size:38px;font-weight:300;letter-spacing:-.02em;margin:10px 0 12px;line-height:1.05}
+  .hero-title span{font-weight:700}
+  .hero-sub{font-size:14.5px;line-height:1.6;color:rgba(255,255,255,.75);max-width:560px}
+  .hero-actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:22px}
+  .hero-link{display:inline-flex;align-items:center;gap:6px;background:var(--gold);color:#fff;text-decoration:none;font-size:13px;font-weight:600;padding:10px 20px;border-radius:6px;transition:background .15s}
+  .hero-link:hover{background:var(--gold-light)}
+  .hero-meta{font-size:12px;color:rgba(255,255,255,.55);letter-spacing:.02em}
+  /* Working card overlapping the hero */
+  .s1-card{max-width:700px;margin:-40px auto 0;background:#fff;border:1px solid var(--gray-border);border-radius:10px;padding:28px 30px;box-shadow:0 10px 40px rgba(0,0,0,.10);position:relative}
+  .s1-foot{max-width:700px;margin:16px auto 0;text-align:center;font-size:11.5px;color:var(--gray-text)}
+  .s1-foot a{color:var(--gold);text-decoration:none;font-weight:600}
+  .s1-foot a:hover{text-decoration:underline}
   #s1 .title{font-size:24px;font-weight:300;color:var(--navy);margin-bottom:6px}
   #s1 .sub{color:var(--gray-text);font-size:13px;line-height:1.5;margin-bottom:20px}
+  @media(max-width:600px){.hero{padding:40px 20px 60px}.hero-title{font-size:30px}.s1-card{margin:-32px 16px 0;padding:22px 18px}.s1-foot{margin:16px 16px 0}}
   .how{background:#fafafa;border:1px solid #e5e5e5;border-left:3px solid var(--gold);border-radius:4px;padding:14px 18px;margin-bottom:20px}
   .how h3{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin-bottom:6px}
   .how ol{font-size:12.5px;line-height:1.7;padding-left:16px}
@@ -274,7 +293,19 @@
 </head>
 <body>
 <div id="s1" class="screen on">
-  <div class="eyebrow">CMA Report Generator <span id="version-tag" style="color:var(--gray-text);font-weight:500;margin-left:6px;letter-spacing:.02em"></span></div>
+  <header class="hero">
+    <div class="hero-inner">
+      <div class="hero-eyebrow">Comparative Market Analysis <span id="version-tag"></span></div>
+      <h1 class="hero-title">Alan Wang <span>CMA Studio</span></h1>
+      <p class="hero-sub">Turn an MLS report into a polished, defensible CMA — intelligent comp filtering, school-zone mapping, and $/SqFt pricing calibrated to Alan's own method.</p>
+      <div class="hero-actions">
+        <a class="hero-link" href="https://alanwangrealty.com/" target="_blank" rel="noopener">Visit Alan Wang Realty &#8599;</a>
+        <span class="hero-meta">KW Elevate &middot; (408) 313-4352</span>
+      </div>
+    </div>
+  </header>
+  <div class="s1-card">
+  <div class="eyebrow">Start a new report</div>
   <div class="title">Paste your MLS report text</div>
   <p class="sub">Generates a professionally styled CMA with intelligent comp filtering and auto school zone detection.</p>
   <div class="how"><h3>Steps</h3><ol>
@@ -292,6 +323,8 @@
     <div class="full"><label>Pricing Notes (optional)</label><textarea id="f-notes" placeholder="e.g. Based on recent sold comps adjusted for condition..."></textarea></div>
   </div>
   <button class="btn btn-navy" onclick="doParse()">Review &amp; Filter Comps &rarr;</button>
+  </div>
+  <p class="s1-foot">Prepared for <a href="https://alanwangrealty.com/" target="_blank" rel="noopener">Alan Wang Realty</a> &middot; KW Elevate</p>
 </div>
 
 <div id="s2" class="screen">
